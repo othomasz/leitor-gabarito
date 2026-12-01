@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Leitor de cartão-resposta</title>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#eceef2;--card:#fff;--ink:#15171e;--mute:#5d6270;--mag:#9a2a6e;--ok:#1d7a4c;--okbg:#dff3e8;--bad:#c23a3a;--badbg:#fbe4e4;--line:#d5d8e0;--nil:#e6e8ee;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#12131a;--card:#1b1d27;--ink:#eceef4;--mute:#9aa0b0;--mag:#e07ab8;--ok:#52c98a;--okbg:#17372a;--bad:#ef7b7b;--badbg:#3d2024;--line:#2c2f3c;--nil:#262836;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#12131a;--card:#1b1d27;--ink:#eceef4;--mute:#9aa0b0;--mag:#e07ab8;--ok:#52c98a;--okbg:#17372a;--bad:#ef7b7b;--badbg:#3d2024;--line:#2c2f3c;--nil:#262836;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 "Bricolage Grotesque",system-ui,sans-serif}
+main{max-width:720px;margin:0 auto;padding:20px 14px 48px}
+h1{font-size:28px;font-weight:800;margin:0 0 4px;letter-spacing:-.02em}
+h2{font-size:17px;font-weight:600;margin:0 0 10px}
+.sub{color:var(--mute);margin:0 0 18px}
+section{background:var(--card);border:1px solid var(--line);border-left:4px solid var(--mag);border-radius:6px;padding:14px;margin-bottom:14px}
+.btn{display:inline-block;background:var(--mag);color:#fff;border:0;border-radius:6px;padding:11px 16px;font:600 15px inherit;font-family:inherit;cursor:pointer}
+.btn.alt{background:transparent;color:var(--mag);border:1.5px solid var(--mag)}
+.btn:focus-visible,textarea:focus-visible,input:focus-visible{outline:3px solid var(--mag);outline-offset:2px}
+input[type=file]{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden;pointer-events:none}
+.hint{color:var(--mute);font-size:14px;margin:8px 0}
+.stage{position:relative;margin-top:10px;display:none}
+canvas#cv{width:100%;display:block;border-radius:4px;touch-action:none;background:#000}
+#loupe{position:absolute;top:6px;left:6px;width:110px;height:110px;border:2px solid var(--mag);border-radius:50%;display:none;pointer-events:none;background:#000}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:10px}
+textarea{width:100%;min-height:76px;border:1px solid var(--line);border-radius:6px;padding:10px;font:15px/1.4 ui-monospace,Menlo,monospace;background:var(--bg);color:var(--ink);letter-spacing:.08em}
+.score{display:flex;align-items:baseline;gap:10px;margin:4px 0 12px}
+.score b{font-size:54px;line-height:1;font-weight:800;letter-spacing:-.04em}
+.bar{height:14px;background:var(--nil);border-radius:3px;overflow:hidden;display:flex;margin:4px 0 12px}
+.bar i{display:block;height:100%}
+.area{font-size:14px;display:flex;justify-content:space-between}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(62px,1fr));gap:6px;margin-top:12px}
+.c{border:1px solid var(--line);border-radius:5px;padding:4px 6px;background:var(--nil);text-align:center;cursor:pointer;font-family:inherit;color:var(--ink);min-height:54px}
+.c small{display:block;font-size:11px;color:var(--mute)}
+.c strong{font-size:20px;line-height:1.15}
+.c em{display:block;font-style:normal;font-size:11px}
+.c.ok{background:var(--okbg);border-color:var(--ok)}.c.ok strong{color:var(--ok)}
+.c.no{background:var(--badbg);border-color:var(--bad)}.c.no strong,.c.no em{color:var(--bad)}
+.leg{display:flex;gap:12px;flex-wrap:wrap;font-size:13px;color:var(--mute);margin-top:10px}
+#sens{width:150px;accent-color:var(--mag)}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+<h1>Leitor de cartão-resposta</h1>
+<p class="sub">Cartão do ENEM 2026, 2º dia (questões 91 a 180). Tudo roda no seu aparelho: a foto não é enviada a lugar nenhum.</p>
+
+<section>
+<h2>1. Foto do cartão</h2>
+<div class="row" style="margin-top:0">
+<button class="btn" id="bg" type="button">Escolher da galeria</button>
+<button class="btn alt" id="bc" type="button">Tirar foto</button>
+</div>
+<input id="f" type="file" accept="image/*" tabindex="-1">
+<input id="fc" type="file" accept="image/*" capture="environment" tabindex="-1">
+<p class="hint">Cartão inteiro na foto, bem iluminado, de frente e sem sombra por cima das bolinhas.</p>
+</section>
+
+<section id="s2" hidden>
+<h2>2. Alinhar</h2>
+<p class="hint" id="guide"></p>
+<div class="stage" id="stage"><canvas id="cv"></canvas><canvas id="loupe" width="110" height="110"></canvas></div>
+<div class="row">
+<button class="btn" id="read" disabled>Ler marcações</button>
+<button class="btn alt" id="reset">Marcar manualmente</button>
+<label class="hint" style="margin:0">Sensibilidade <input id="sens" type="range" min="15" max="90" value="40"></label>
+</div>
+</section>
+
+<section id="s3">
+<h2>3. Gabarito oficial</h2>
+<textarea id="gab" placeholder="Cole as 90 letras do gabarito, da questão 91 à 180. Espaços e quebras de linha são ignorados." spellcheck="false"></textarea>
+<p class="hint" id="gcount">0 de 90 letras</p>
+</section>
+
+<section id="s4" hidden>
+<h2>Resultado</h2>
+<div id="res"></div>
+<div class="grid" id="grid"></div>
+<div class="leg"><span>Toque numa questão para corrigir a leitura.</span><span>× = dupla marcação · – = em branco</span></div>
+</section>
+</main>
+
+<script>
+const BX=[49.5,140.2,230.9,325.6,416.3,507.0],PITCH=13.4,Y0=431.15,DY=21.4,LET='ABCDE';
+const pos=(q,k)=>[BX[(q/15)|0]+k*PITCH,Y0+(q%15)*DY];
+const REF=[pos(0,0),pos(75,4),pos(89,4),pos(14,0)];
+const $=id=>document.getElementById(id);
+const cv=$('cv'),cx=cv.getContext('2d'),src=document.createElement('canvas'),lp=$('loupe'),lx=lp.getContext('2d');
+let pts=[],corr=[],auto=false,drag=-1,lums=null,ans=Array(90).fill(''),gab='';
+const GUIDE=['Toque no centro da bolinha A da questão 91 (canto superior esquerdo).','Agora a bolinha E da questão 166 (canto superior direito).','Agora a bolinha E da questão 180 (canto inferior direito).','Por fim, a bolinha A da questão 105 (canto inferior esquerdo).','Pontos marcados. Arraste para ajustar e toque em “Ler marcações”.'];
+
+try{gab=localStorage.getItem('gab')||'';$('gab').value=gab}catch(e){}
+
+$('bg').onclick=()=>$('f').click();
+$('bc').onclick=()=>$('fc').click();
+$('f').onchange=$('fc').onchange=e=>{
+ const file=e.target.files[0];if(!file)return;
+ const img=new Image();
+ img.onload=()=>{
+  const m=Math.min(1,2000/Math.max(img.width,img.height));
+  src.width=cv.width=Math.round(img.width*m);src.height=cv.height=Math.round(img.height*m);
+  src.getContext('2d').drawImage(img,0,0,src.width,src.height);
+  URL.revokeObjectURL(img.src);$('s2').hidden=false;$('stage').style.display='block';
+  resetPts();$('guide').textContent='Procurando as marcas pretas do cartão…';setTimeout(autoDetect,40);$('s2').scrollIntoView({behavior:'smooth'});
+ };
+ img.onerror=()=>{$('s2').hidden=false;$('guide').textContent='Não foi possível abrir essa imagem. Tente outro arquivo (JPG ou PNG).'};
+ img.src=URL.createObjectURL(file);e.target.value='';
+};
+function resetPts(){auto=false;corr=[];pts=[];lums=null;$('read').disabled=true;draw();upd()}
+$('reset').onclick=resetPts;
+function upd(){if(!auto){corr=pts.length===4?REF.map((r,i)=>[r,pts[i]]):[];$('guide').textContent=GUIDE[Math.min(pts.length,4)]}
+ $('read').disabled=corr.length<4}
+
+function solve(A,b){
+ const n=8;for(let i=0;i<n;i++)A[i].push(b[i]);
+ for(let i=0;i<n;i++){
+  let p=i;for(let r=i+1;r<n;r++)if(Math.abs(A[r][i])>Math.abs(A[p][i]))p=r;
+  [A[i],A[p]]=[A[p],A[i]];
+  for(let r=0;r<n;r++)if(r!==i){const f=A[r][i]/A[i][i];for(let c=i;c<=n;c++)A[r][c]-=f*A[i][c]}
+ }
+ return A.map((r,i)=>r[n]/r[i]);
+}
+function homog(){
+ const S=500,D=1000,N=Array.from({length:8},()=>Array(8).fill(0)),r=Array(8).fill(0);
+ const add=(row,t)=>{for(let i=0;i<8;i++){r[i]+=row[i]*t;for(let j=0;j<8;j++)N[i][j]+=row[i]*row[j]}};
+ corr.forEach(([[x0,y0],[u0,v0]])=>{const x=x0/S,y=y0/S,u=u0/D,v=v0/D;
+  add([x,y,1,0,0,0,-u*x,-u*y],u);add([0,0,0,x,y,1,-v*x,-v*y],v)});
+ const h=solve(N,r);
+ return(X,Y)=>{const x=X/S,y=Y/S,w=h[6]*x+h[7]*y+1;return[(h[0]*x+h[1]*y+h[2])/w*D,(h[3]*x+h[4]*y+h[5])/w*D]};
+}
+const scale=()=>{const H=homog(),a=H(100,500),b=H(200,500);return Math.hypot(a[0]-b[0],a[1]-b[1])/100};
+
+function draw(){
+ cx.drawImage(src,0,0);
+ const R=Math.max(10,cv.width/90);
+ if(corr.length>=4&&lums){
+  const H=homog(),sc=scale();
+  for(let q=0;q<90;q++)for(let k=0;k<5;k++){
+   const[x,y]=H(...pos(q,k));cx.beginPath();cx.arc(x,y,4.4*sc,0,7);
+   if(ans[q]===LET[k]){cx.fillStyle='rgba(40,220,120,.45)';cx.fill();cx.strokeStyle='#28dc78';cx.lineWidth=2.5}
+   else{cx.strokeStyle='rgba(255,255,255,.55)';cx.lineWidth=1}
+   cx.stroke();
+  }
+ }
+ pts.forEach(([x,y],i)=>{
+  cx.beginPath();cx.arc(x,y,R*.5,0,7);cx.strokeStyle='#ff2d9b';cx.lineWidth=3;cx.stroke();
+  cx.fillStyle='#ff2d9b';cx.font=`bold ${R}px sans-serif`;cx.fillText(i+1,x+R*.6,y-R*.6);
+ });
+}
+function xy(e){const r=cv.getBoundingClientRect();return[(e.clientX-r.left)*cv.width/r.width,(e.clientY-r.top)*cv.height/r.height]}
+function loupe(p){
+ const hw=30;lp.style.display='block';
+ lp.style.left=p[0]<cv.width*.4&&p[1]<cv.height*.3?'auto':'6px';lp.style.right=lp.style.left==='auto'?'6px':'auto';
+ lx.drawImage(src,p[0]-hw,p[1]-hw,hw*2,hw*2,0,0,110,110);
+ lx.strokeStyle='#ff2d9b';lx.lineWidth=1.5;lx.beginPath();lx.moveTo(55,35);lx.lineTo(55,75);lx.moveTo(35,55);lx.lineTo(75,55);lx.stroke();
+}
+cv.onpointerdown=e=>{
+ if(auto)return;
+ const p=xy(e),lim=cv.width/12;cv.setPointerCapture(e.pointerId);
+ let best=-1,bd=1e9;pts.forEach((q,i)=>{const d=Math.hypot(q[0]-p[0],q[1]-p[1]);if(d<bd){bd=d;best=i}});
+ if(pts.length<4&&bd>lim){pts.push(p);drag=pts.length-1}else drag=best;
+ if(drag>=0){pts[drag]=p;lums=null;loupe(p);draw();upd()}
+};
+cv.onpointermove=e=>{if(drag<0)return;const p=xy(e);pts[drag]=p;loupe(p);draw()};
+cv.onpointerup=()=>{drag=-1;lp.style.display='none';draw()};
+
+function autoDetect(){
+ const W=src.width,H=src.height,{data}=src.getContext('2d').getImageData(0,0,W,H),n=W*H;
+ const g=new Uint8Array(n);for(let i=0;i<n;i++)g[i]=.299*data[i*4]+.587*data[i*4+1]+.114*data[i*4+2];
+ const I=new Float64Array((W+1)*(H+1));
+ for(let y=0;y<H;y++){let s=0;for(let x=0;x<W;x++){s+=g[y*W+x];I[(y+1)*(W+1)+x+1]=I[y*(W+1)+x+1]+s}}
+ const k=Math.max(15,(Math.max(W,H)/16)|0),bw=new Uint8Array(n);
+ for(let y=0;y<H;y++){const y0=Math.max(0,y-k),y1=Math.min(H,y+k+1);
+  for(let x=0;x<W;x++){const x0=Math.max(0,x-k),x1=Math.min(W,x+k+1),v=g[y*W+x];
+   const m=(I[y1*(W+1)+x1]-I[y0*(W+1)+x1]-I[y1*(W+1)+x0]+I[y0*(W+1)+x0])/((x1-x0)*(y1-y0));
+   if(v<m*.6&&v<110)bw[y*W+x]=1}}
+ const st=new Int32Array(n),C=[];
+ for(let p0=0;p0<n;p0++){if(bw[p0]!==1)continue;
+  let sp=0,x0=W,x1=0,y0=H,y1=0,a=0,sx=0,sy=0;st[sp++]=p0;bw[p0]=2;
+  while(sp){const p=st[--sp],x=p%W,y=(p/W)|0;a++;sx+=x;sy+=y;
+   if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y;
+   if(x>0&&bw[p-1]===1){bw[p-1]=2;st[sp++]=p-1}
+   if(x<W-1&&bw[p+1]===1){bw[p+1]=2;st[sp++]=p+1}
+   if(y>0&&bw[p-W]===1){bw[p-W]=2;st[sp++]=p-W}
+   if(y<H-1&&bw[p+W]===1){bw[p+W]=2;st[sp++]=p+W}}
+  const w=x1-x0+1,h=y1-y0+1;
+  if(w>=3&&h>=5&&h/w>=1.2&&h/w<=4&&a/(w*h)>=.65&&h<H/20)C.push({x:sx/a,y:sy/a,h});
+ }
+ const cols=[];
+ for(const a of C)for(const b of C){
+  const dy=b.y-a.y,dx=b.x-a.x;if(dy<H*.2||Math.abs(dx)>dy*.5||Math.abs(b.h/a.h-1)>.25)continue;
+  const pitch=dy/14,m=[];let cnt=0;
+  for(let i=0;i<15;i++){const ex=a.x+dx*i/14,ey=a.y+dy*i/14;
+   let best=null,bd=pitch*.3;
+   for(const c of C){const d=Math.hypot(c.x-ex,c.y-ey);if(d<bd&&Math.abs(c.h/a.h-1)<.3){bd=d;best=c}}
+   m.push(best);if(best)cnt++}
+  if(cnt>=13)cols.push({m,cnt,a,len:dy});
+ }
+ let best=null;
+ for(const p of cols)for(const q of cols){
+  const sx=q.a.x-p.a.x;
+  if(sx<p.len*.5||sx>p.len*1.4||Math.abs(q.len/p.len-1)>.15||Math.abs(q.a.y-p.a.y)>p.len*.3)continue;
+  if(!best||p.cnt+q.cnt>best.s)best={p,q,s:p.cnt+q.cnt};
+ }
+ if(!best){$('guide').textContent='Não achei as marcas pretas do cartão. Marque as 4 bolinhas manualmente: toque na A da questão 91 (canto superior esquerdo).';return}
+ corr=[];
+ [[best.p,19.5],[best.q,295.75]].forEach(([c,rx])=>c.m.forEach((mk,i)=>{if(mk)corr.push([[rx,430.75+i*21.4],[mk.x,mk.y]])}));
+ auto=true;pts=[];lums=null;
+ $('guide').textContent='Marcas do cartão detectadas. Confira se os círculos verdes e brancos estão sobre as bolinhas; se não estiverem, use “Marcar manualmente”.';
+ upd();$('s4').hidden=false;run();
+}
+function measure(){
+ const{data}=src.getContext('2d').getImageData(0,0,src.width,src.height),H=homog(),sc=scale(),r=2.6*sc;
+ lums=[];
+ for(let q=0;q<90;q++){
+  const row=[];
+  for(let k=0;k<5;k++){
+   const[cxp,cyp]=H(...pos(q,k));let s=0,n=0;
+   for(let y=Math.floor(cyp-r);y<=cyp+r;y++)for(let x=Math.floor(cxp-r);x<=cxp+r;x++){
+    if((x-cxp)**2+(y-cyp)**2>r*r||x<0||y<0||x>=src.width||y>=src.height)continue;
+    const i=(y*src.width+x)*4;s+=.299*data[i]+.587*data[i+1]+.114*data[i+2];n++;
+   }
+   row.push(n?s/n:255);
+  }
+  lums.push(row);
+ }
+}
+function classify(){
+ const T=+$('sens').value;
+ ans=lums.map(row=>{
+  const med=[...row].sort((a,b)=>a-b)[2];
+  const m=row.map((v,k)=>med-v>T?k:-1).filter(k=>k>=0);
+  return m.length===0?'':m.length===1?LET[m[0]]:'*';
+ });
+}
+function run(){if(corr.length<4)return;if(!lums)measure();classify();draw();render()}
+$('read').onclick=()=>{run();$('s4').hidden=false;$('s4').scrollIntoView({behavior:'smooth'})};
+$('sens').oninput=()=>{if(lums)run()};
+
+$('gab').oninput=e=>{
+ gab=e.target.value.toUpperCase().replace(/[^A-E]/g,'');
+ $('gcount').textContent=`${gab.length} de 90 letras`;
+ try{localStorage.setItem('gab',e.target.value)}catch(_){}
+ render();
+};
+$('gcount').textContent=`${gab.replace(/[^A-Ea-e]/g,'').length} de 90 letras`;gab=gab.toUpperCase().replace(/[^A-E]/g,'');
+
+function render(){
+ if($('s4').hidden)return;
+ const ok=gab.length===90,g=q=>gab[q];
+ let hit=0,wrong=0,blank=0;const area=[[0,45,'Ciências da Natureza'],[45,90,'Matemática']].map(([a,b,n])=>({n,a,b,h:0}));
+ $('grid').innerHTML=ans.map((a,q)=>{
+  const none=a===''||a==='*',right=ok&&a===g(q);
+  if(ok){if(none)blank++;else if(right)hit++;else wrong++;if(right)area[q<45?0:1].h++}
+  const cls=!ok?'':right?'ok':none?'':'no';
+  return`<button class="c ${cls}" data-q="${q}"><small>${q+91}</small><strong>${a==='*'?'×':a||'–'}</strong>${ok&&!right?`<em>gab. ${g(q)}</em>`:''}</button>`;
+ }).join('');
+ const read=ans.filter(a=>a&&a!=='*').length;
+ $('res').innerHTML=ok?`<div class="score"><b>${hit}</b><span>de 90 acertos</span></div>
+ <div class="bar"><i style="width:${hit/.9}%;background:var(--ok)"></i><i style="width:${wrong/.9}%;background:var(--bad)"></i></div>
+ <div class="hint">${wrong} erros · ${blank} em branco ou inválidas</div>`
+ +area.map(x=>`<div class="area"><span>${x.n} (${x.a+91}–${x.b+90})</span><b>${x.h}/45</b></div><div class="bar"><i style="width:${x.h/.45}%;background:var(--ok)"></i></div>`).join('')
+ :`<p class="hint">${read} de 90 respostas lidas. Cole o gabarito completo (90 letras) na etapa 3 para ver os acertos.</p>`;
+}
+$('grid').onclick=e=>{
+ const c=e.target.closest('.c');if(!c)return;const q=+c.dataset.q;
+ const o=['',...LET];ans[q]=o[(o.indexOf(ans[q])+1)%6]||'';if(ans[q]==='*')ans[q]='';
+ draw();render();
+};
+</script>
+</body>
+</html>
